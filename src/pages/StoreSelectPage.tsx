@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 import ParallaxImage from "@/components/ParallaxImage";
-import heroImg from "@/assets/hero.jpg";
+import hero1 from "@/assets/hero-1.jpg";
 import giftImg from "@/assets/gift-bouquet.jpg";
 
 const panel = {
@@ -22,10 +22,10 @@ export default function StoreSelectPage() {
         className="group relative flex flex-1 flex-col overflow-hidden"
       >
         <ParallaxImage
-          src={heroImg}
-          alt="Woman in an ivory tailored suit"
+          src={hero1}
+          alt="Two women in tailored coats and heels"
           className="absolute inset-0"
-          imageClassName="object-[70%_center] transition-transform duration-700 group-hover:scale-[1.03]"
+          imageClassName="object-center transition-transform duration-700 group-hover:scale-[1.03]"
           width={1920}
           height={1080}
         />
