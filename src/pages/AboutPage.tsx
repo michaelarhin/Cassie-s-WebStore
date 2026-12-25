@@ -1,7 +1,9 @@
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { editorial, products } from "@/data/products";
 import logoAsset from "@/assets/logo.jpeg";
+import brand2 from "@/assets/brand-2.jpg";
+import brand3 from "@/assets/brand-3.jpg";
+import ParallaxImage from "@/components/ParallaxImage";
 
 export default function AboutPage() {
   return (
@@ -35,18 +37,28 @@ export default function AboutPage() {
       </section>
 
       <section className="mx-auto max-w-7xl px-6 lg:px-10">
-        <motion.img
+        <motion.div
           initial={{ opacity: 0, scale: 0.98 }}
           whileInView={{ opacity: 1, scale: 1 }}
           viewport={{ once: true }}
           transition={{ duration: 0.8 }}
-          src={editorial}
-          alt="Woman in a chocolate suit walking through a bright office"
-          className="aspect-[16/10] w-full object-cover"
-          loading="lazy"
-          width={1600}
-          height={1000}
-        />
+          className="grid gap-2 md:grid-cols-2"
+        >
+          <ParallaxImage
+            src={brand2}
+            alt="Four women in vibrant coloured dresses laughing together"
+            className="relative aspect-[4/3] w-full"
+            width={1600}
+            height={1200}
+          />
+          <ParallaxImage
+            src={brand3}
+            alt="Woman in a white ruffle blouse and black wide-leg trousers"
+            className="relative aspect-[4/3] w-full"
+            width={1200}
+            height={900}
+          />
+        </motion.div>
       </section>
 
       <section className="mx-auto grid max-w-7xl gap-12 px-6 py-24 md:grid-cols-3 lg:px-10">
