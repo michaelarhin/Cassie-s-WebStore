@@ -1,29 +1,57 @@
 import { Link } from "react-router-dom";
-import { useState, useEffect, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { motion, AnimatePresence, useScroll, useTransform } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
-import { editorial } from "@/data/products";
 import { useProducts } from "@/hooks/useProducts";
 import logoAsset from "@/assets/logo.jpeg";
-import hero1 from "@/assets/hero-1.jpg";
-import hero2 from "@/assets/hero-2.jpg";
+import brand1 from "@/assets/brand-1.jpg";
+import brand2 from "@/assets/brand-2.jpg";
+import brand3 from "@/assets/brand-3.jpg";
+import brand4 from "@/assets/brand-4.jpg";
+import brand5 from "@/assets/brand-5.jpg";
 import ParallaxImage from "@/components/ParallaxImage";
 
+// ── Slideshow config ───────────────────────────────────────────────────────────
 const SLIDES = [
   {
-    img: hero1,
-    alt: "Two women in tailored coats and heels holding structured tote bags",
+    img: brand1,
+    alt: "Two women in tailored coats standing back to back with leather tote bags",
     headline: ["Quiet power,", "radiant presence."],
-    sub: "Impeccably tailored workwear for the woman who runs the room — cut in chocolate, cream and camel, finished with intention.",
+    sub: "Impeccably tailored workwear for the woman who runs the room — finished with intention.",
+    position: "object-center",
   },
   {
-    img: hero2,
-    alt: "Two women standing front-on in coats and heels carrying leather totes",
-    headline: ["Dress like", "the role."],
-    sub: "Every Corporate Aura piece begins with a question: how should she feel walking into the room that matters?",
+    img: brand2,
+    alt: "Four women in vibrant coloured bodycon dresses laughing together",
+    headline: ["Dressed for", "every room."],
+    sub: "Bold silhouettes, confident colours. Pieces that speak before you do.",
+    position: "object-top",
+  },
+  {
+    img: brand3,
+    alt: "Woman in a white ruffle blouse and black wide-leg trousers",
+    headline: ["Soft lines,", "sharp intent."],
+    sub: "Classic blouses and tailored trousers — the backbone of the Corporate Aura wardrobe.",
+    position: "object-center",
+  },
+  {
+    img: brand4,
+    alt: "Woman in a burgundy blouse and pink wide-leg trousers",
+    headline: ["Colour as", "confidence."],
+    sub: "Rich tones, relaxed silhouettes. Because power comes in every shade.",
+    position: "object-top",
+  },
+  {
+    img: brand5,
+    alt: "Two women in coats side by side carrying structured leather totes",
+    headline: ["The Collection", "is here."],
+    sub: "Two coats. Two totes. One unmistakable aura. Shop the latest arrivals now.",
+    position: "object-center",
   },
 ];
+
+const INTERVAL = 6000;
 
 const fadeUp = {
   initial: { opacity: 0, y: 28 },
@@ -31,18 +59,48 @@ const fadeUp = {
   viewport: { once: true, margin: "-80px" },
 };
 
+// ── Hero slide with zoom + parallax ───────────────────────────────────────────
+function HeroSlide({ slide, isActive }: { slide: typeof SLIDES[0]; isActive: boolean }) {
+  return (
+    <motion.div
+      className="absolute inset-0 overflow-hidden"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: isActive ? 1 : 0 }}
+      transition={{ duration: 1.2, ease: "easeInOut" }}
+    >
+      <motion.img
+        src={slide.img}
+        alt={slide.alt}
+        className={`h-full w-full object-cover ${slide.position}`}
+        style={{ minHeight: "92vh" }}
+        // Ken Burns zoom: each slide slowly zooms in while active
+        initial={{ scale: 1.08 }}
+        animate={{ scale: isActive ? 1 : 1.08 }}
+        transition={{ duration: INTERVAL / 1000 + 1.5, ease: "linear" }}
+        loading="eager"
+      />
+    </motion.div>
+  );
+}
+
 export default function Index() {
   const { products, loading } = useProducts();
   const featured = products.filter((p) => p.featured).slice(0, 4);
 
   const [current, setCurrent] = useState(0);
   const [paused,  setPaused]  = useState(false);
+  const heroRef = useRef<HTMLElement>(null);
+
+  // Scroll-based parallax on the hero
+  const { scrollYProgress } = useScroll({ target: heroRef, offset: ["start start", "end start"] });
+  const heroY = useTransform(scrollYProgress, [0, 1], ["0%", "20%"]);
 
   const next = useCallback(() => setCurrent((c) => (c + 1) % SLIDES.length), []);
+  const prev = useCallback(() => setCurrent((c) => (c - 1 + SLIDES.length) % SLIDES.length), []);
 
   useEffect(() => {
     if (paused) return;
-    const id = setInterval(next, 5500);
+    const id = setInterval(next, INTERVAL);
     return () => clearInterval(id);
   }, [paused, next]);
 
@@ -50,35 +108,25 @@ export default function Index() {
     <div>
       {/* ── Hero slideshow ── */}
       <section
-        className="relative overflow-hidden min-h-[88vh]"
+        ref={heroRef}
+        className="relative overflow-hidden"
+        style={{ minHeight: "92vh" }}
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
       >
-        {/* Slides */}
-        <AnimatePresence initial={false}>
-          <motion.div
-            key={current}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 1.1, ease: "easeInOut" }}
-            className="absolute inset-0"
-          >
-            <img
-              src={SLIDES[current].img}
-              alt={SLIDES[current].alt}
-              className="h-full w-full object-cover object-center"
-              style={{ minHeight: "88vh" }}
-              loading="eager"
-            />
-          </motion.div>
-        </AnimatePresence>
+        {/* All slides stacked — only active one is visible */}
+        <motion.div className="absolute inset-0" style={{ y: heroY }}>
+          {SLIDES.map((slide, i) => (
+            <HeroSlide key={i} slide={slide} isActive={i === current} />
+          ))}
+        </motion.div>
 
-        {/* Overlay gradient */}
-        <div className="absolute inset-0 bg-gradient-to-r from-background/90 via-background/50 to-transparent" />
+        {/* Gradient overlay */}
+        <div className="absolute inset-0 bg-gradient-to-r from-background/85 via-background/40 to-transparent pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-background/60 via-transparent to-transparent pointer-events-none" />
 
-        {/* Content */}
-        <div className="relative mx-auto flex min-h-[88vh] max-w-7xl items-center px-6 lg:px-10">
+        {/* Text content */}
+        <div className="relative mx-auto flex max-w-7xl items-center px-6 lg:px-10" style={{ minHeight: "92vh" }}>
           <div className="max-w-xl">
             <motion.p
               initial={{ opacity: 0, y: 16 }}
@@ -92,10 +140,10 @@ export default function Index() {
             <AnimatePresence mode="wait">
               <motion.h1
                 key={`h-${current}`}
-                initial={{ opacity: 0, y: 24 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -16 }}
-                transition={{ duration: 0.7, ease: "easeOut" }}
+                initial={{ opacity: 0, y: 32, filter: "blur(4px)" }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                exit={{ opacity: 0, y: -20, filter: "blur(4px)" }}
+                transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
                 className="mt-6 font-display text-5xl font-medium leading-[1.05] md:text-7xl"
               >
                 {SLIDES[current].headline[0]}
@@ -111,7 +159,7 @@ export default function Index() {
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.7, delay: 0.1, ease: "easeOut" }}
+                transition={{ duration: 0.65, delay: 0.1, ease: "easeOut" }}
                 className="mt-6 max-w-md text-base leading-relaxed text-foreground/70"
               >
                 {SLIDES[current].sub}
@@ -121,7 +169,7 @@ export default function Index() {
             <motion.div
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, delay: 0.34 }}
+              transition={{ duration: 0.8, delay: 0.3 }}
               className="mt-10 flex flex-wrap gap-4"
             >
               <Link
@@ -141,7 +189,23 @@ export default function Index() {
           </div>
         </div>
 
-        {/* Slide indicators */}
+        {/* Prev / Next arrows */}
+        <button
+          onClick={prev}
+          aria-label="Previous slide"
+          className="absolute left-4 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-background/40 text-foreground backdrop-blur-sm transition-all hover:bg-background/70 hover:scale-110 md:left-8"
+        >
+          <ArrowRight className="h-4 w-4 rotate-180" />
+        </button>
+        <button
+          onClick={next}
+          aria-label="Next slide"
+          className="absolute right-4 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-background/40 text-foreground backdrop-blur-sm transition-all hover:bg-background/70 hover:scale-110 md:right-8"
+        >
+          <ArrowRight className="h-4 w-4" />
+        </button>
+
+        {/* Dot indicators */}
         <div className="absolute bottom-8 left-1/2 flex -translate-x-1/2 gap-2">
           {SLIDES.map((_, i) => (
             <button
@@ -163,8 +227,8 @@ export default function Index() {
             key={`bar-${current}`}
             initial={{ scaleX: 0 }}
             animate={{ scaleX: 1 }}
-            transition={{ duration: 5.5, ease: "linear" }}
-            className="absolute bottom-0 left-0 h-0.5 w-full origin-left bg-primary/60"
+            transition={{ duration: INTERVAL / 1000, ease: "linear" }}
+            className="absolute bottom-0 left-0 h-0.5 w-full origin-left bg-primary/70"
           />
         )}
       </section>
@@ -186,9 +250,7 @@ export default function Index() {
       <section className="mx-auto max-w-7xl px-6 py-24 lg:px-10 lg:py-32">
         <motion.div {...fadeUp} transition={{ duration: 0.6 }} className="flex items-end justify-between">
           <div>
-            <p className="text-[11px] uppercase tracking-luxe text-muted-foreground">
-              The Essentials
-            </p>
+            <p className="text-[11px] uppercase tracking-luxe text-muted-foreground">The Essentials</p>
             <h2 className="mt-4 font-display text-4xl font-medium md:text-5xl">
               Pieces that <span className="italic">carry</span> the day
             </h2>
@@ -201,19 +263,16 @@ export default function Index() {
           </Link>
         </motion.div>
         <div className="mt-14 grid grid-cols-2 gap-x-6 gap-y-14 lg:grid-cols-4">
-          {loading ? (
-            Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="animate-pulse">
-                <div className="aspect-[4/5] w-full bg-muted" />
-                <div className="mt-4 h-4 w-3/4 bg-muted rounded" />
-                <div className="mt-2 h-3 w-1/2 bg-muted rounded" />
-              </div>
-            ))
-          ) : (
-            featured.map((p, i) => (
-              <ProductCard key={p.id} product={p} index={i} />
-            ))
-          )}
+          {loading
+            ? Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="animate-pulse">
+                  <div className="aspect-[4/5] w-full bg-muted" />
+                  <div className="mt-4 h-4 w-3/4 bg-muted rounded" />
+                  <div className="mt-2 h-3 w-1/2 bg-muted rounded" />
+                </div>
+              ))
+            : featured.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)
+          }
         </div>
         <div className="mt-12 text-center md:hidden">
           <Link to="/shop" className="text-[12px] uppercase tracking-luxe underline underline-offset-4">
@@ -222,14 +281,12 @@ export default function Index() {
         </div>
       </section>
 
-      {/* Editorial band */}
+      {/* Editorial — Our Philosophy */}
       <section className="relative">
         <div className="relative mx-auto max-w-7xl px-6 lg:px-10">
           <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-20">
             <motion.div {...fadeUp} transition={{ duration: 0.7 }}>
-              <p className="text-[11px] uppercase tracking-luxe text-muted-foreground">
-                Our Philosophy
-              </p>
+              <p className="text-[11px] uppercase tracking-luxe text-muted-foreground">Our Philosophy</p>
               <h2 className="mt-5 font-display text-4xl font-medium leading-tight md:text-5xl">
                 The suit is never <span className="italic">just</span> a suit.
               </h2>
@@ -253,9 +310,10 @@ export default function Index() {
               transition={{ duration: 0.8 }}
               className="relative"
             >
+              {/* Use brand photo instead of AI editorial */}
               <ParallaxImage
-                src={editorial}
-                alt="Woman in a chocolate suit walking through a bright office"
+                src={brand4}
+                alt="Woman in a burgundy blouse and pink trousers"
                 className="relative aspect-[16/10] w-full"
                 width={1600}
                 height={1000}
@@ -278,30 +336,12 @@ export default function Index() {
         </motion.h2>
         <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {[
-            {
-              label: "Tailoring", category: "Tailoring",
-              fallback: "https://images.unsplash.com/photo-1548624313-0396c75e4b1a?w=800&h=1067&fit=crop&crop=faces,center&q=80",
-            },
-            {
-              label: "Dresses", category: "Dresses",
-              fallback: "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=800&h=1067&fit=crop&crop=faces,center&q=80",
-            },
-            {
-              label: "Blouses & Knits", category: "Blouses & Knits",
-              fallback: "https://images.unsplash.com/photo-1583846552345-d2bc66dde253?w=800&h=1067&fit=crop&crop=faces,center&q=80",
-            },
-            {
-              label: "Outerwear", category: "Outerwear",
-              fallback: "https://images.unsplash.com/photo-1551488831-00ddcb6c6bd3?w=800&h=1067&fit=crop&crop=faces,center&q=80",
-            },
-            {
-              label: "Shoes", category: "Shoes",
-              fallback: "https://images.unsplash.com/photo-1543163521-1bf539c55dd2?w=800&h=1067&fit=crop&crop=center&q=80",
-            },
-            {
-              label: "Bags", category: "Bags",
-              fallback: "https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=800&h=1067&fit=crop&crop=center&q=80",
-            },
+            { label: "Tailoring",       category: "Tailoring",       fallback: brand1 },
+            { label: "Dresses",         category: "Dresses",         fallback: brand2 },
+            { label: "Blouses & Knits", category: "Blouses & Knits", fallback: brand3 },
+            { label: "Outerwear",       category: "Outerwear",       fallback: brand5 },
+            { label: "Shoes",           category: "Shoes",           fallback: "https://images.unsplash.com/photo-1543163521-1bf539c55dd2?w=800&h=1067&fit=crop&crop=center&q=80" },
+            { label: "Bags",            category: "Bags",            fallback: brand5 },
           ].map((c, i) => {
             const img = products.find((p) => p.category === c.category)?.image ?? c.fallback;
             return (
@@ -315,7 +355,7 @@ export default function Index() {
                   className="group relative block overflow-hidden"
                 >
                   <ParallaxImage
-                    src={img}
+                    src={img as string}
                     alt={c.label}
                     className="relative aspect-[3/4] w-full"
                   />
