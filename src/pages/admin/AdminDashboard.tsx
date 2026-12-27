@@ -9,7 +9,7 @@ import { formatPrice, CATEGORIES } from "@/data/products";
 import type { ColorVariant } from "@/data/products";
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
-const SIZES_CLOTHING = ["XS", "S", "M", "L", "XL", "XXL"];
+const SIZES_CLOTHING = ["XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL"];
 const SIZES_NUMERIC  = ["0", "2", "4", "6", "8", "10", "12"];
 const SIZES_SHOES    = ["36", "37", "38", "39", "40", "41", "42", "43", "44", "45"];
 const SIZES_ONE      = ["One Size"];
