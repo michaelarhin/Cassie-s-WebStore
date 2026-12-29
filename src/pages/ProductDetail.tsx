@@ -211,7 +211,7 @@ export default function ProductDetail() {
                 return (
                   <button
                     key={s}
-                    onClick={() => { if (!outOfStock) { setSize(s); setError((e) => ({ ...e, size: false })); } }}
+                    onClick={() => { if (!outOfStock) { setSize(s); setQty((q) => Math.min(q, stock || 1)); setError((e) => ({ ...e, size: false })); } }}
                     disabled={outOfStock}
                     className={`relative min-w-[3.5rem] border px-4 py-3 text-sm transition-colors ${
                       size === s
@@ -249,8 +249,15 @@ export default function ProductDetail() {
                 <Minus className="h-4 w-4" />
               </button>
               <span className="w-8 text-center">{qty}</span>
-              <button onClick={() => setQty((q) => q + 1)}
-                className="px-4 py-4 text-foreground/60 hover:text-foreground" aria-label="Increase quantity">
+              <button
+                onClick={() => {
+                  const maxQty = size ? Math.min(stockFor(size), 10) : 10;
+                  setQty((q) => Math.min(q + 1, maxQty));
+                }}
+                disabled={size ? qty >= stockFor(size) : false}
+                className="px-4 py-4 text-foreground/60 hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed"
+                aria-label="Increase quantity"
+              >
                 <Plus className="h-4 w-4" />
               </button>
             </div>
@@ -265,6 +272,12 @@ export default function ProductDetail() {
               </button>
             )}
           </div>
+          {/* Stock cap notice */}
+          {size && stockFor(size) !== Infinity && stockFor(size) > 0 && qty >= stockFor(size) && (
+            <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
+              Maximum available quantity reached ({stockFor(size)} in stock)
+            </p>
+          )}
 
           {/* Details */}
           {product.details.length > 0 && (
