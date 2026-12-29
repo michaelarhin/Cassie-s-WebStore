@@ -3,6 +3,14 @@ import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { formatPrice, type Product } from "@/data/products";
 
+/** Returns true if every size across every variant has 0 stock */
+function isFullyOutOfStock(product: Product): boolean {
+  if (!product.variants?.length) return false;
+  return product.variants.every((v) =>
+    Object.values(v.stock).every((qty) => qty === 0)
+  );
+}
+
 export default function ProductCard({
   product,
   index = 0,
@@ -12,10 +20,10 @@ export default function ProductCard({
 }) {
   const [hovered, setHovered] = useState(false);
 
-  // Use second image on hover if available
-  const primaryImg  = product.image;
-  const secondaryImg = product.images?.[1] ?? null;
+  const primaryImg    = product.image;
+  const secondaryImg  = product.images?.[1] ?? null;
   const showSecondary = hovered && !!secondaryImg;
+  const soldOut       = isFullyOutOfStock(product);
 
   return (
     <motion.div
@@ -31,23 +39,24 @@ export default function ProductCard({
         onMouseLeave={() => setHovered(false)}
       >
         <div className="relative overflow-hidden bg-muted">
-          {/* Primary image — always rendered, fades out when secondary shows */}
+
+          {/* Primary image */}
           <img
             src={primaryImg}
             alt={product.name}
             className="aspect-[4/5] w-full object-cover"
             style={{
               transition: "opacity 0.5s ease, transform 0.7s ease",
-              opacity: showSecondary ? 0 : 1,
-              transform: hovered && !secondaryImg ? "scale(1.04)" : "scale(1)",
+              opacity: showSecondary ? 0 : soldOut ? 0.55 : 1,
+              transform: hovered && !secondaryImg && !soldOut ? "scale(1.04)" : "scale(1)",
             }}
             loading="lazy"
             width={1024}
             height={1280}
           />
 
-          {/* Secondary image — crossfades in on hover */}
-          {secondaryImg && (
+          {/* Secondary image on hover */}
+          {secondaryImg && !soldOut && (
             <AnimatePresence>
               {showSecondary && (
                 <motion.img
@@ -67,13 +76,24 @@ export default function ProductCard({
             </AnimatePresence>
           )}
 
-          {/* "View Piece" bar */}
-          <div className="absolute inset-x-0 bottom-0 translate-y-full bg-card/95 py-3 text-center text-[11px] uppercase tracking-luxe transition-transform duration-300 group-hover:translate-y-0">
-            View Piece
-          </div>
+          {/* Out of stock overlay */}
+          {soldOut && (
+            <div className="absolute inset-0 flex items-center justify-center bg-background/50">
+              <span className="border border-foreground/30 bg-background/80 px-4 py-1.5 text-[11px] uppercase tracking-luxe text-foreground/70 backdrop-blur-sm">
+                Out of Stock
+              </span>
+            </div>
+          )}
 
-          {/* Image count dot indicator */}
-          {product.images && product.images.length > 1 && (
+          {/* "View Piece" bar */}
+          {!soldOut && (
+            <div className="absolute inset-x-0 bottom-0 translate-y-full bg-card/95 py-3 text-center text-[11px] uppercase tracking-luxe transition-transform duration-300 group-hover:translate-y-0">
+              View Piece
+            </div>
+          )}
+
+          {/* Image dot indicators */}
+          {product.images && product.images.length > 1 && !soldOut && (
             <div className="absolute bottom-10 left-0 right-0 flex justify-center gap-1.5 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
               {product.images.map((_, i) => (
                 <span
@@ -91,12 +111,16 @@ export default function ProductCard({
 
         <div className="mt-4 flex items-start justify-between gap-4">
           <div>
-            <h3 className="font-display text-lg leading-tight">{product.name}</h3>
+            <h3 className={`font-display text-lg leading-tight ${soldOut ? "text-muted-foreground" : ""}`}>
+              {product.name}
+            </h3>
             <p className="mt-1 text-xs uppercase tracking-[0.15em] text-muted-foreground">
-              {product.color}
+              {soldOut ? "Out of stock" : product.color}
             </p>
           </div>
-          <span className="text-sm tracking-wide">{formatPrice(product.price)}</span>
+          <span className={`text-sm tracking-wide ${soldOut ? "text-muted-foreground line-through" : ""}`}>
+            {formatPrice(product.price)}
+          </span>
         </div>
       </Link>
     </motion.div>

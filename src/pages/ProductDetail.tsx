@@ -217,11 +217,16 @@ export default function ProductDetail() {
                       size === s
                         ? "border-foreground bg-foreground text-background"
                         : outOfStock
-                          ? "cursor-not-allowed border-border opacity-35"
+                          ? "cursor-not-allowed border-border opacity-40 line-through"
                           : "border-border hover:border-foreground/50"
                     }`}
                   >
                     {s}
+                    {outOfStock && (
+                      <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-muted px-1 py-0.5 text-[9px] uppercase tracking-wide text-muted-foreground">
+                        sold out
+                      </span>
+                    )}
                     {!outOfStock && stock > 0 && stock <= 3 && (
                       <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-amber-500" />
                     )}
@@ -249,10 +254,16 @@ export default function ProductDetail() {
                 <Plus className="h-4 w-4" />
               </button>
             </div>
-            <button onClick={handleAdd}
-              className="flex-1 bg-primary text-[12px] uppercase tracking-luxe text-primary-foreground transition-opacity hover:opacity-90">
-              Add to Bag — {formatPrice(product.price * qty)}
-            </button>
+            {size && stockFor(size) === 0 ? (
+              <div className="flex-1 flex items-center justify-center border border-border bg-muted text-[12px] uppercase tracking-luxe text-muted-foreground cursor-not-allowed">
+                Out of Stock
+              </div>
+            ) : (
+              <button onClick={handleAdd}
+                className="flex-1 bg-primary text-[12px] uppercase tracking-luxe text-primary-foreground transition-opacity hover:opacity-90">
+                Add to Bag — {formatPrice(product.price * qty)}
+              </button>
+            )}
           </div>
 
           {/* Details */}
