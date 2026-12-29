@@ -53,20 +53,22 @@ export default function ProductDetail() {
   const hasVariants  = !!product.variants?.length;
   const activeVariant = product.variants?.find((v) => v.name === color);
 
-  // Returns stock for a given size.
-  // If stock object is empty (not configured) → 0
-  // If size key missing → 0
-  // Otherwise → the actual stock number
+  // Stock lookup rules:
+  // - No variants → no tracking, unlimited
+  // - Variant stock is empty {} → not configured yet, unlimited
+  // - Variant stock has keys → enforce per-size limit (missing key = 0)
+  const stockIsConfigured = activeVariant
+    ? Object.keys(activeVariant.stock ?? {}).length > 0
+    : false;
+
   const stockFor = (s: string): number => {
-    if (!activeVariant) return 999; // no variants = no stock tracking
-    const stock = activeVariant.stock;
-    if (!stock || Object.keys(stock).length === 0) return 0; // empty = not set up
-    return stock[s] ?? 0;
+    if (!activeVariant) return 999;
+    if (!stockIsConfigured) return 999; // not set up yet = unlimited
+    return activeVariant.stock[s] ?? 0; // configured but size missing = 0
   };
 
-  // Total stock across all sizes for the active variant
-  const totalVariantStock = activeVariant
-    ? Object.values(activeVariant.stock ?? {}).reduce((a, b) => a + b, 0)
+  const totalVariantStock = stockIsConfigured
+    ? Object.values(activeVariant!.stock).reduce((a, b) => a + b, 0)
     : 999;
 
   const allImages = (() => {
@@ -182,8 +184,9 @@ export default function ProductDetail() {
               </div>
               <div className="mt-4 flex flex-wrap gap-3">
                 {product.variants!.map((v) => {
-                  const totalStock = Object.keys(v.stock ?? {}).length === 0
-                    ? 0
+                  const stockKeys = Object.keys(v.stock ?? {});
+                  const totalStock = stockKeys.length === 0
+                    ? 999 // not configured = available
                     : Object.values(v.stock).reduce((a, b) => a + b, 0);
                   const soldOut = totalStock === 0;
                   return (
