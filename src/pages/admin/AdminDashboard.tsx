@@ -154,10 +154,11 @@ export default function AdminDashboard() {
     setForm((f) => ({ ...f, variants: f.variants.filter((_, i) => i !== idx) }));
 
   const updateVariantStock = (variantIdx: number, size: string, value: string) => {
+    const qty = Math.max(0, parseInt(value, 10) || 0);
     setForm((f) => {
       const variants = f.variants.map((v, i) =>
         i === variantIdx
-          ? { ...v, stock: { ...v.stock, [size]: Math.max(0, parseInt(value) || 0) } }
+          ? { ...v, stock: { ...v.stock, [size]: qty } }
           : v
       );
       return { ...f, variants };
@@ -217,7 +218,8 @@ export default function AdminDashboard() {
         featured:    form.featured,
         store:       form.store,
         active:      form.active,
-        variants:    form.variants,
+        // Explicitly deep-clone variants so JSONB serialization picks up all stock values
+        variants:    JSON.parse(JSON.stringify(form.variants)),
       };
 
       if (editTarget) {
