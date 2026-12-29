@@ -259,17 +259,21 @@ export default function ProductDetail() {
           {/* Qty + Add to bag */}
           <div className="mt-8 flex items-stretch gap-4">
             <div className="flex items-center border border-border">
-              <button onClick={() => setQty((q) => Math.max(1, q - 1))}
-                className="px-4 py-4 text-foreground/60 hover:text-foreground" aria-label="Decrease quantity">
+              <button
+                onClick={() => setQty((q) => Math.max(1, q - 1))}
+                disabled={!size}
+                className="px-4 py-4 text-foreground/60 hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed"
+                aria-label="Decrease quantity"
+              >
                 <Minus className="h-4 w-4" />
               </button>
               <span className="w-8 text-center">{qty}</span>
               <button
                 onClick={() => {
-                  const maxQty = size ? stockFor(size) : 999;
+                  const maxQty = size ? stockFor(size) : 0;
                   setQty((q) => Math.min(q + 1, maxQty));
                 }}
-                disabled={size ? qty >= stockFor(size) : false}
+                disabled={!size || qty >= stockFor(size ?? "")}
                 className="px-4 py-4 text-foreground/60 hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed"
                 aria-label="Increase quantity"
               >
