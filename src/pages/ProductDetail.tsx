@@ -52,7 +52,22 @@ export default function ProductDetail() {
   // ── Derived values ────────────────────────────────────────────────────────
   const hasVariants  = !!product.variants?.length;
   const activeVariant = product.variants?.find((v) => v.name === color);
-  const stockFor     = (s: string) => activeVariant?.stock[s] ?? Infinity;
+
+  // Returns stock for a given size.
+  // If stock object is empty (not configured) → 0
+  // If size key missing → 0
+  // Otherwise → the actual stock number
+  const stockFor = (s: string): number => {
+    if (!activeVariant) return 999; // no variants = no stock tracking
+    const stock = activeVariant.stock;
+    if (!stock || Object.keys(stock).length === 0) return 0; // empty = not set up
+    return stock[s] ?? 0;
+  };
+
+  // Total stock across all sizes for the active variant
+  const totalVariantStock = activeVariant
+    ? Object.values(activeVariant.stock ?? {}).reduce((a, b) => a + b, 0)
+    : 999;
 
   const allImages = (() => {
     const base = product.images?.length ? product.images : [product.image].filter(Boolean);
@@ -78,7 +93,7 @@ export default function ProductDetail() {
       setError({ color: needsColor, size: needsSize });
       return;
     }
-    if (activeVariant && size && stockFor(size) === 0) return;
+    if (size && stockFor(size) === 0) return;
     setError({});
     addItem(product, color, size!, qty);
   };
@@ -167,7 +182,9 @@ export default function ProductDetail() {
               </div>
               <div className="mt-4 flex flex-wrap gap-3">
                 {product.variants!.map((v) => {
-                  const totalStock = Object.values(v.stock).reduce((a, b) => a + b, 0);
+                  const totalStock = Object.keys(v.stock ?? {}).length === 0
+                    ? 0
+                    : Object.values(v.stock).reduce((a, b) => a + b, 0);
                   const soldOut = totalStock === 0;
                   return (
                     <button
