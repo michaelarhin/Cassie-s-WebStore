@@ -31,8 +31,7 @@ export default function CheckoutPage() {
   const [form, setForm]       = useState<FormState>(EMPTY);
 
   const shipping = subtotal >= 250 || subtotal === 0 ? 0 : 15;
-  const tax      = Math.round(subtotal * 0.08 * 100) / 100;
-  const total    = subtotal + shipping + tax;
+  const total    = subtotal + shipping;
 
   const set = (k: keyof FormState) =>
     (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -64,7 +63,7 @@ export default function CheckoutPage() {
         city:          form.city.trim(),
         region:        form.region.trim(),
         country:       "Ghana",
-        subtotal, shipping, tax, total,
+        subtotal, shipping, tax: 0, total,
         currency: "GHS",
         items: items.map((i) => ({
           product_id:   i.product.id,
@@ -291,10 +290,6 @@ export default function CheckoutPage() {
             <div className="flex justify-between">
               <dt className="text-foreground/60">Shipping</dt>
               <dd>{shipping === 0 ? "Complimentary" : formatPrice(shipping)}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-foreground/60">Estimated tax</dt>
-              <dd>{formatPrice(tax)}</dd>
             </div>
             <div className="flex justify-between border-t border-border pt-4 text-base">
               <dt className="font-medium">Total</dt>
