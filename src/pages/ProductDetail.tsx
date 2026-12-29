@@ -54,22 +54,17 @@ export default function ProductDetail() {
   const activeVariant = product.variants?.find((v) => v.name === color);
 
   // Stock lookup rules:
-  // - No variants → no tracking, unlimited
-  // - Variant stock is empty {} → not configured yet, unlimited
-  // - Variant stock has keys → enforce per-size limit (missing key = 0)
-  const stockIsConfigured = activeVariant
-    ? Object.keys(activeVariant.stock ?? {}).length > 0
-    : false;
+  // Stock lookup:
+  // - No variants → no tracking, unlimited (999)
+  // - Variant stock is {} → 0, block purchase until stock is configured
+  // - Variant stock has keys → enforce exact value per size (missing = 0)
+  const stockIsConfigured = !!(activeVariant && Object.keys(activeVariant.stock ?? {}).length > 0);
 
   const stockFor = (s: string): number => {
-    if (!activeVariant) return 999;
-    if (!stockIsConfigured) return 999; // not set up yet = unlimited
-    return activeVariant.stock[s] ?? 0; // configured but size missing = 0
+    if (!activeVariant) return 999;      // no variants = no tracking
+    if (!stockIsConfigured) return 0;    // stock not set up = block
+    return activeVariant.stock[s] ?? 0; // enforce exact stock
   };
-
-  const totalVariantStock = stockIsConfigured
-    ? Object.values(activeVariant!.stock).reduce((a, b) => a + b, 0)
-    : 999;
 
   const allImages = (() => {
     const base = product.images?.length ? product.images : [product.image].filter(Boolean);
@@ -186,7 +181,7 @@ export default function ProductDetail() {
                 {product.variants!.map((v) => {
                   const stockKeys = Object.keys(v.stock ?? {});
                   const totalStock = stockKeys.length === 0
-                    ? 999 // not configured = available
+                    ? 0  // not configured = sold out
                     : Object.values(v.stock).reduce((a, b) => a + b, 0);
                   const soldOut = totalStock === 0;
                   return (

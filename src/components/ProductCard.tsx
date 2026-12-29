@@ -3,12 +3,12 @@ import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { formatPrice, type Product } from "@/data/products";
 
-/** Returns true if every variant has stock configured AND every size is 0 */
+/** Returns true if every variant has stock: {} or all sizes are 0 */
 function isFullyOutOfStock(product: Product): boolean {
   if (!product.variants?.length) return false;
   return product.variants.every((v) => {
     const stock = v.stock ?? {};
-    if (Object.keys(stock).length === 0) return false; // not configured = not out of stock
+    if (Object.keys(stock).length === 0) return true; // not configured = out of stock
     return Object.values(stock).every((qty) => qty === 0);
   });
 }
