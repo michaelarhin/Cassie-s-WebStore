@@ -271,7 +271,7 @@ export default function ProductDetail() {
               <span className="w-8 text-center">{qty}</span>
               <button
                 onClick={() => {
-                  const maxQty = size ? Math.min(stockFor(size), 10) : 10;
+                  const maxQty = size ? stockFor(size) : 999;
                   setQty((q) => Math.min(q + 1, maxQty));
                 }}
                 disabled={size ? qty >= stockFor(size) : false}
