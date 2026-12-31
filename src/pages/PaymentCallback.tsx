@@ -38,10 +38,35 @@ function buildWhatsAppMessage(order: Order, ref: string): string {
     `*Phone:* ${order.phone || "Not provided"}\n\n` +
     `*📦 Delivery Address:*\n${address}\n\n` +
     `*🛒 Items:*\n${itemLines}\n\n` +
-    `*Subtotal:* ${formatPrice(order.subtotal)}\n` +
     `*Total Paid:* ${formatPrice(order.total)}\n\n` +
     `✅ Payment confirmed. Please prepare for shipment.`
   );
+}
+
+// Verify payment directly with Paystack via their API
+async function checkPaystackStatus(reference: string): Promise<{
+  status: string;
+  orderId: string | null;
+  amount: number;
+}> {
+  // Use Supabase Edge Function as a proxy to avoid CORS
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/verify-payment`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${SUPABASE_ANON}`,
+      "apikey": SUPABASE_ANON,
+    },
+    body: JSON.stringify({ reference }),
+  });
+
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  return {
+    status:  data.payment_status ?? "failed",
+    orderId: data.order_id ?? null,
+    amount:  data.paid_amount ?? 0,
+  };
 }
 
 export default function PaymentCallback() {
@@ -52,71 +77,60 @@ export default function PaymentCallback() {
   const [waUrl,    setWaUrl]    = useState<string>("");
 
   useEffect(() => {
-    const reference = searchParams.get("reference");
-    const trxref    = searchParams.get("trxref");
-    const refToUse  = reference ?? trxref;
-
-    if (!refToUse) { setStatus("cancelled"); return; }
+    const reference = searchParams.get("reference") ?? searchParams.get("trxref");
+    if (!reference) { setStatus("cancelled"); return; }
 
     const verify = async () => {
-      // MoMo payments are async — Paystack redirects before confirming.
-      // Poll up to 8 times with increasing delays (up to ~30s total).
-      const delays = [2000, 3000, 4000, 5000, 5000, 5000, 5000, 5000];
+      // Poll up to 10 times with delays — MoMo confirms asynchronously
+      const delays = [2000, 3000, 4000, 5000, 5000, 5000, 5000, 5000, 5000, 5000];
 
-      for (let attempt = 0; attempt < delays.length; attempt++) {
-        // Wait before each attempt
-        await new Promise((r) => setTimeout(r, delays[attempt]));
+      for (let i = 0; i < delays.length; i++) {
+        await new Promise((r) => setTimeout(r, delays[i]));
 
         try {
-          const res = await fetch(
-            `${SUPABASE_URL}/functions/v1/verify-payment`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json", "Authorization": `Bearer ${SUPABASE_ANON}` },
-              body: JSON.stringify({ reference: refToUse, trxref }),
-            }
-          );
-          const data = await res.json();
+          const { status: pStatus, orderId, amount } = await checkPaystackStatus(reference);
 
-          if (data.payment_status === "success") {
-            const ref = data.order_id?.split("-")[0].toUpperCase() ?? "";
+          if (pStatus === "success" && orderId) {
+            // Confirm the order via RPC (bypasses RLS)
+            await supabase.rpc("confirm_order", {
+              p_order_id:    orderId,
+              p_reference:   reference,
+              p_paid_amount: amount,
+            });
+
+            const ref = orderId.split("-")[0].toUpperCase();
             setOrderRef(ref);
             clearCart();
 
-            // Fetch full order details to build WhatsApp message
+            // Fetch order for WhatsApp message
             const { data: order } = await supabase
               .from("orders")
               .select("*")
-              .eq("id", data.order_id)
+              .eq("id", orderId)
               .single();
 
             if (order) {
-              const msg = buildWhatsAppMessage(order as Order, ref);
-              setWaUrl(`https://wa.me/${WA_NUMBER}?text=${msg}`);
+              setWaUrl(`https://wa.me/${WA_NUMBER}?text=${buildWhatsAppMessage(order as Order, ref)}`);
             }
 
             setStatus("success");
-            return; // done — stop polling
+            return;
           }
 
-          // If abandoned/cancelled stop immediately — no point retrying
-          if (data.payment_status === "abandoned" || data.payment_status === "cancelled") {
-            if (data.order_id) {
-              await supabase.from("orders").update({ status: "cancelled" }).eq("id", data.order_id);
-            }
+          // Explicitly abandoned/cancelled — stop retrying
+          if (pStatus === "abandoned" || pStatus === "cancelled") {
             setStatus("cancelled");
             return;
           }
 
-          // payment_status is "pending" or unknown — keep polling
-          // (MoMo hasn't confirmed yet, try again after delay)
+          // Still pending — keep polling
 
         } catch {
-          // Network error — keep trying
+          // Keep retrying on error
         }
       }
 
-      // All attempts exhausted and still not success — show failed
+      // Exhausted all attempts
       setStatus("failed");
     };
 
@@ -129,7 +143,7 @@ export default function PaymentCallback() {
       <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4">
         <Loader2 className="h-10 w-10 animate-spin text-muted-foreground" />
         <p className="text-sm text-muted-foreground">Confirming your payment…</p>
-        <p className="text-xs text-muted-foreground/60">This may take up to 30 seconds for Mobile Money</p>
+        <p className="text-xs text-muted-foreground/60">Please wait — this can take up to 30 seconds for Mobile Money</p>
       </div>
     );
   }
@@ -148,7 +162,7 @@ export default function PaymentCallback() {
         </motion.div>
         <h1 className="mt-8 font-display text-4xl font-medium">Payment cancelled</h1>
         <p className="mt-4 max-w-sm text-sm leading-relaxed text-foreground/70">
-          You cancelled the payment. Your order has been marked as cancelled — nothing was charged.
+          You cancelled the payment. Nothing was charged.
         </p>
         <div className="mt-10 flex gap-4">
           <Link to="/checkout" className="border border-foreground px-8 py-3 text-[12px] uppercase tracking-luxe transition-colors hover:bg-foreground hover:text-background">
@@ -176,10 +190,11 @@ export default function PaymentCallback() {
         </motion.div>
         <h1 className="mt-8 font-display text-4xl font-medium">Payment unsuccessful</h1>
         <p className="mt-4 max-w-sm text-sm leading-relaxed text-foreground/70">
-          Your payment could not be processed. If you were charged, contact us at{" "}
+          Your payment could not be verified. If you were charged, please contact us at{" "}
           <a href="mailto:thecorperateaura@gmail.com" className="text-foreground underline">
             thecorperateaura@gmail.com
-          </a>.
+          </a>{" "}
+          and we will sort it out immediately.
         </p>
         <div className="mt-10 flex gap-4">
           <Link to="/checkout" className="border border-foreground px-8 py-3 text-[12px] uppercase tracking-luxe transition-colors hover:bg-foreground hover:text-background">
@@ -206,13 +221,12 @@ export default function PaymentCallback() {
       </motion.div>
       <h1 className="mt-8 font-display text-4xl font-medium">Payment received.</h1>
       <p className="mt-4 max-w-sm text-sm leading-relaxed text-foreground/70">
-        Your order is confirmed. Your pieces will be pressed, wrapped, and on their way within two business days.
+        Your order is confirmed. Your pieces will be pressed, wrapped, and on their way.
       </p>
       {orderRef && (
         <p className="mt-3 text-xs text-foreground/40">Order ref: #{orderRef}</p>
       )}
 
-      {/* WhatsApp shipment notification */}
       {waUrl && (
         <motion.div
           initial={{ opacity: 0, y: 16 }}
@@ -222,7 +236,7 @@ export default function PaymentCallback() {
         >
           <p className="text-sm font-medium text-foreground">📦 Notify us for delivery</p>
           <p className="mt-1 text-sm text-foreground/60">
-            Tap the button below to send your order and delivery details directly to our WhatsApp so we can prepare your shipment.
+            Tap below to send your order and delivery details to our WhatsApp.
           </p>
           <a
             href={waUrl}
