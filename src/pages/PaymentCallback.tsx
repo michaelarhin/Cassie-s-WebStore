@@ -59,49 +59,65 @@ export default function PaymentCallback() {
     if (!refToUse) { setStatus("cancelled"); return; }
 
     const verify = async () => {
-      try {
-        const res = await fetch(
-          `${SUPABASE_URL}/functions/v1/verify-payment`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${SUPABASE_ANON}` },
-            body: JSON.stringify({ reference: refToUse, trxref }),
-          }
-        );
-        const data = await res.json();
+      // MoMo payments are async — Paystack redirects before confirming.
+      // Poll up to 8 times with increasing delays (up to ~30s total).
+      const delays = [2000, 3000, 4000, 5000, 5000, 5000, 5000, 5000];
 
-        if (data.payment_status === "success") {
-          const ref = data.order_id?.split("-")[0].toUpperCase() ?? "";
-          setOrderRef(ref);
-          clearCart();
+      for (let attempt = 0; attempt < delays.length; attempt++) {
+        // Wait before each attempt
+        await new Promise((r) => setTimeout(r, delays[attempt]));
 
-          // Fetch full order details to build WhatsApp message
-          const { data: order } = await supabase
-            .from("orders")
-            .select("*")
-            .eq("id", data.order_id)
-            .single();
+        try {
+          const res = await fetch(
+            `${SUPABASE_URL}/functions/v1/verify-payment`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "Authorization": `Bearer ${SUPABASE_ANON}` },
+              body: JSON.stringify({ reference: refToUse, trxref }),
+            }
+          );
+          const data = await res.json();
 
-          if (order) {
-            const msg = buildWhatsAppMessage(order as Order, ref);
-            setWaUrl(`https://wa.me/${WA_NUMBER}?text=${msg}`);
+          if (data.payment_status === "success") {
+            const ref = data.order_id?.split("-")[0].toUpperCase() ?? "";
+            setOrderRef(ref);
+            clearCart();
+
+            // Fetch full order details to build WhatsApp message
+            const { data: order } = await supabase
+              .from("orders")
+              .select("*")
+              .eq("id", data.order_id)
+              .single();
+
+            if (order) {
+              const msg = buildWhatsAppMessage(order as Order, ref);
+              setWaUrl(`https://wa.me/${WA_NUMBER}?text=${msg}`);
+            }
+
+            setStatus("success");
+            return; // done — stop polling
           }
 
-          setStatus("success");
-        } else if (data.payment_status === "abandoned" || data.payment_status === "cancelled") {
-          if (data.order_id) {
-            await supabase.from("orders").update({ status: "cancelled" }).eq("id", data.order_id);
+          // If abandoned/cancelled stop immediately — no point retrying
+          if (data.payment_status === "abandoned" || data.payment_status === "cancelled") {
+            if (data.order_id) {
+              await supabase.from("orders").update({ status: "cancelled" }).eq("id", data.order_id);
+            }
+            setStatus("cancelled");
+            return;
           }
-          setStatus("cancelled");
-        } else {
-          if (data.order_id) {
-            await supabase.from("orders").update({ status: "cancelled" }).eq("id", data.order_id);
-          }
-          setStatus("failed");
+
+          // payment_status is "pending" or unknown — keep polling
+          // (MoMo hasn't confirmed yet, try again after delay)
+
+        } catch {
+          // Network error — keep trying
         }
-      } catch {
-        setStatus("failed");
       }
+
+      // All attempts exhausted and still not success — show failed
+      setStatus("failed");
     };
 
     verify();
@@ -113,6 +129,7 @@ export default function PaymentCallback() {
       <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4">
         <Loader2 className="h-10 w-10 animate-spin text-muted-foreground" />
         <p className="text-sm text-muted-foreground">Confirming your payment…</p>
+        <p className="text-xs text-muted-foreground/60">This may take up to 30 seconds for Mobile Money</p>
       </div>
     );
   }
