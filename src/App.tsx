@@ -34,7 +34,8 @@ const App = () => (
             <BrowserRouter>
               <Routes>
                 {/* Public storefront */}
-                <Route path="/" element={<WelcomePage />} />
+                {/* Root now goes straight to store selector */}
+                <Route path="/" element={<StoreSelectPage />} />
                 <Route path="/stores" element={<StoreSelectPage />} />
                 <Route element={<Layout />}>
                   <Route path="/home" element={<Index />} />
