@@ -52,9 +52,11 @@ export default function PaymentCallback() {
   const [waUrl,    setWaUrl]    = useState<string>("");
 
   useEffect(() => {
-    const reference = searchParams.get("reference") ?? searchParams.get("trxref");
+    const reference = searchParams.get("reference");
+    const trxref    = searchParams.get("trxref");
+    const refToUse  = reference ?? trxref;
 
-    if (!reference) { setStatus("cancelled"); return; }
+    if (!refToUse) { setStatus("cancelled"); return; }
 
     const verify = async () => {
       try {
@@ -63,7 +65,7 @@ export default function PaymentCallback() {
           {
             method: "POST",
             headers: { "Content-Type": "application/json", "Authorization": `Bearer ${SUPABASE_ANON}` },
-            body: JSON.stringify({ reference }),
+            body: JSON.stringify({ reference: refToUse, trxref }),
           }
         );
         const data = await res.json();
