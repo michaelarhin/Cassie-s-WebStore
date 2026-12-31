@@ -39,7 +39,6 @@ function buildWhatsAppMessage(order: Order, ref: string): string {
     `*📦 Delivery Address:*\n${address}\n\n` +
     `*🛒 Items:*\n${itemLines}\n\n` +
     `*Subtotal:* ${formatPrice(order.subtotal)}\n` +
-    `*Shipping:* ${order.shipping === 0 ? "Complimentary" : formatPrice(order.shipping)}\n` +
     `*Total Paid:* ${formatPrice(order.total)}\n\n` +
     `✅ Payment confirmed. Please prepare for shipment.`
   );

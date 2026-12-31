@@ -30,8 +30,8 @@ export default function CheckoutPage() {
   const [error, setError]     = useState<string | null>(null);
   const [form, setForm]       = useState<FormState>(EMPTY);
 
-  const shipping = subtotal >= 250 || subtotal === 0 ? 0 : 15;
-  const total    = subtotal + shipping;
+  const shipping = 0;
+  const total    = subtotal;
 
   const set = (k: keyof FormState) =>
     (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -286,10 +286,6 @@ export default function CheckoutPage() {
             <div className="flex justify-between">
               <dt className="text-foreground/60">Subtotal</dt>
               <dd>{formatPrice(subtotal)}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-foreground/60">Shipping</dt>
-              <dd>{shipping === 0 ? "Complimentary" : formatPrice(shipping)}</dd>
             </div>
             <div className="flex justify-between border-t border-border pt-4 text-base">
               <dt className="font-medium">Total</dt>

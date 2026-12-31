@@ -5,11 +5,7 @@ import { useCart } from "@/context/CartContext";
 import { formatPrice } from "@/data/products";
 
 export default function CartDrawer() {
-  const { items, isOpen, closeCart, updateQty, removeItem, subtotal } =
-    useCart();
-
-  const freeShippingAt = 250;
-  const progress = Math.min(100, (subtotal / freeShippingAt) * 100);
+  const { items, isOpen, closeCart, updateQty, removeItem, subtotal } = useCart();
 
   return (
     <AnimatePresence>
@@ -62,21 +58,6 @@ export default function CartDrawer() {
               </div>
             ) : (
               <>
-                <div className="border-b border-border px-8 py-4">
-                  <p className="text-xs uppercase tracking-[0.15em] text-muted-foreground">
-                    {subtotal >= freeShippingAt
-                      ? "Complimentary shipping unlocked"
-                      : `${formatPrice(freeShippingAt - subtotal)} away from complimentary shipping`}
-                  </p>
-                  <div className="mt-3 h-px bg-border">
-                    <motion.div
-                      className="h-px bg-foreground"
-                      animate={{ width: `${progress}%` }}
-                      transition={{ ease: "easeOut", duration: 0.5 }}
-                    />
-                  </div>
-                </div>
-
                 <div className="flex-1 overflow-y-auto px-8">
                   <ul className="divide-y divide-border">
                     {items.map((item) => (
@@ -162,7 +143,7 @@ export default function CartDrawer() {
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Shipping and taxes calculated at checkout.
+                    Prices are final. No additional charges.
                   </p>
                   <Link
                     to="/checkout"
